@@ -25,7 +25,9 @@ class WP_Calendar_Database {
         
         $charset_collate = $this->wpdb->get_charset_collate();
         
-        // Create calendars table
+        error_log('WCM Database: Starting table creation with charset: ' . $charset_collate);
+        
+        // Create calendars table (without FOREIGN KEY for dbDelta compatibility)
         $sql = "CREATE TABLE {$this->table_prefix}calendars (
             id int(11) NOT NULL AUTO_INCREMENT,
             name varchar(100) NOT NULL,
@@ -39,14 +41,13 @@ class WP_Calendar_Database {
             updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             is_active tinyint(1) DEFAULT 1,
             PRIMARY KEY (id),
-            FOREIGN KEY (owner_id) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
             INDEX idx_owner (owner_id),
             INDEX idx_active (is_active)
         ) $charset_collate;";
         
         dbDelta($sql);
         
-        // Create events table
+        // Create events table (without FOREIGN KEY for dbDelta compatibility)
         $sql = "CREATE TABLE {$this->table_prefix}events (
             id int(11) NOT NULL AUTO_INCREMENT,
             calendar_id int(11) NOT NULL,
@@ -59,6 +60,7 @@ class WP_Calendar_Database {
             created_by bigint(20) unsigned NOT NULL,
             updated_by bigint(20) unsigned,
             recurrence_rule varchar(500),
+            recurrence_until_date date,
             parent_event_id int(11),
             status enum('confirmed', 'tentative', 'cancelled') DEFAULT 'confirmed',
             priority enum('low', 'normal', 'high') DEFAULT 'normal',
@@ -66,12 +68,10 @@ class WP_Calendar_Database {
             created_at datetime DEFAULT CURRENT_TIMESTAMP,
             updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            FOREIGN KEY (calendar_id) REFERENCES {$this->table_prefix}calendars(id) ON DELETE CASCADE,
-            FOREIGN KEY (created_by) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            FOREIGN KEY (updated_by) REFERENCES {$this->wpdb->users}(ID) ON DELETE SET NULL,
-            FOREIGN KEY (parent_event_id) REFERENCES {$this->table_prefix}events(id) ON DELETE CASCADE,
             INDEX idx_calendar_datetime (calendar_id, start_datetime),
-            INDEX idx_datetime_range (start_datetime, end_datetime)
+            INDEX idx_datetime_range (start_datetime, end_datetime),
+            INDEX idx_created_by (created_by),
+            INDEX idx_recurrence_until (recurrence_until_date)
         ) $charset_collate;";
         
         dbDelta($sql);
@@ -87,7 +87,7 @@ class WP_Calendar_Database {
             updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             is_active tinyint(1) DEFAULT 1,
             PRIMARY KEY (id),
-            FOREIGN KEY (created_by) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE
+            INDEX idx_created_by (created_by)
         ) $charset_collate;";
         
         dbDelta($sql);
@@ -100,9 +100,9 @@ class WP_Calendar_Database {
             role enum('admin', 'moderator', 'member') DEFAULT 'member',
             joined_at datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            FOREIGN KEY (group_id) REFERENCES {$this->table_prefix}user_groups(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            UNIQUE KEY unique_group_user (group_id, user_id)
+            UNIQUE KEY unique_group_user (group_id, user_id),
+            INDEX idx_group_id (group_id),
+            INDEX idx_user_id (user_id)
         ) $charset_collate;";
         
         dbDelta($sql);
@@ -117,11 +117,10 @@ class WP_Calendar_Database {
             granted_by bigint(20) unsigned NOT NULL,
             granted_at datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            FOREIGN KEY (calendar_id) REFERENCES {$this->table_prefix}calendars(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            FOREIGN KEY (group_id) REFERENCES {$this->table_prefix}user_groups(id) ON DELETE CASCADE,
-            FOREIGN KEY (granted_by) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            UNIQUE KEY unique_calendar_permission (calendar_id, user_id, group_id)
+            UNIQUE KEY unique_calendar_permission (calendar_id, user_id, group_id),
+            INDEX idx_calendar_id (calendar_id),
+            INDEX idx_user_id (user_id),
+            INDEX idx_granted_by (granted_by)
         ) $charset_collate;";
         
         dbDelta($sql);
@@ -137,11 +136,10 @@ class WP_Calendar_Database {
             added_by bigint(20) unsigned NOT NULL,
             added_at datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            FOREIGN KEY (event_id) REFERENCES {$this->table_prefix}events(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            FOREIGN KEY (group_id) REFERENCES {$this->table_prefix}user_groups(id) ON DELETE CASCADE,
-            FOREIGN KEY (added_by) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE,
-            UNIQUE KEY unique_event_participant (event_id, user_id, group_id)
+            UNIQUE KEY unique_event_participant (event_id, user_id, group_id),
+            INDEX idx_event_id (event_id),
+            INDEX idx_user_id (user_id),
+            INDEX idx_added_by (added_by)
         ) $charset_collate;";
         
         dbDelta($sql);
@@ -157,17 +155,19 @@ class WP_Calendar_Database {
             sent_at datetime NULL,
             created_at datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            FOREIGN KEY (event_id) REFERENCES {$this->table_prefix}events(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES {$this->wpdb->users}(ID) ON DELETE CASCADE
+            INDEX idx_event_id (event_id),
+            INDEX idx_user_id (user_id)
         ) $charset_collate;";
         
         dbDelta($sql);
         
         // Update version in options
         update_option('wp_calendar_manager_db_version', WP_CALENDAR_MANAGER_VERSION);
+        error_log('WCM Database: Database version updated to ' . WP_CALENDAR_MANAGER_VERSION);
         
         // Create default data
         $this->create_default_data();
+        error_log('WCM Database: Table creation completed successfully');
     }
     
     /**

@@ -1,0 +1,247 @@
+# Copyright (C) 2025 WP Calendar Manager
+# This file is distributed under the same license as the WP Calendar Manager package.
+msgid ""
+msgstr ""
+"Project-Id-Version: WP Calendar Manager 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-10-03 12:00+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: wp-calendar-manager.php:159
+msgid "Calendar Manager"
+msgstr ""
+
+#: wp-calendar-manager.php:160
+msgid "Calendars"
+msgstr ""
+
+#: wp-calendar-manager.php:168
+msgid "All Calendars"
+msgstr ""
+
+#: wp-calendar-manager.php:176
+msgid "Add New Calendar"
+msgstr ""
+
+#: wp-calendar-manager.php:177
+msgid "Add New"
+msgstr ""
+
+#: wp-calendar-manager.php:185
+msgid "Events"
+msgstr ""
+
+#: wp-calendar-manager.php:193
+msgid "Settings"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:35
+msgid "Add New Calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:78
+msgid "Calendar View"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:94
+msgid "My Calendars"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:109
+msgid "No calendars found."
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:118
+msgid "Quick Add Event"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:124
+msgid "Title"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:129
+msgid "Calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:131
+msgid "Select Calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:142
+msgid "Start Date/Time"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:147
+msgid "End Date/Time"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:153
+msgid "All Day Event"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:158
+msgid "Description"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:163
+msgid "Add Event"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:173
+msgid "Event Details"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:184
+msgid "Location"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:195
+msgid "Delete"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:198
+msgid "Save Changes"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:210
+msgid "You do not have sufficient permissions to access this page."
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:217
+msgid "Calendar Name"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:220
+msgid "Enter a name for this calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:225
+msgid "Optional description for this calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:231
+msgid "Color"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:234
+msgid "Choose a color for this calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:239
+msgid "Visibility"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:243
+msgid "Make this calendar public (visible to all users)"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:248
+msgid "Owner"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:255
+msgid "Select User"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:257
+msgid "Select the owner of this calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:264
+msgid "Create Calendar"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:266
+msgid "Cancel"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:287
+msgid "All Calendars"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:294
+msgid "Filter"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:308
+msgid "Created By"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:309
+msgid "Status"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:320
+msgid "Edit"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:323
+msgid "No events found."
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:350
+msgid "Calendar Settings"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:368
+msgid "Default View"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:372
+msgid "Month"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:373
+msgid "Week"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:374
+msgid "Day"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:380
+msgid "Time Format"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:384
+msgid "12 Hour (AM/PM)"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:385
+msgid "24 Hour"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:391
+msgid "Week Starts On"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:395
+msgid "Sunday"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:396
+msgid "Monday"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:402
+msgid "Public Events"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:406
+msgid "Allow public events to be displayed on frontend"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:414
+msgid "Save Settings"
+msgstr ""
+
+#: admin/class-wp-calendar-admin.php:417
+msgid "Settings saved."
+msgstr ""

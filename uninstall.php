@@ -28,7 +28,11 @@ $tables = array(
 
 // Drop all plugin tables
 foreach ($tables as $table) {
-    $wpdb->query("DROP TABLE IF EXISTS $table");
+    // Sanitize table name (only allow alphanumeric and underscore)
+    $table = preg_replace('/[^a-zA-Z0-9_]/', '', $table);
+    if (!empty($table)) {
+        $wpdb->query("DROP TABLE IF EXISTS `{$table}`");
+    }
 }
 
 // Remove options

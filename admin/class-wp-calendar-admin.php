@@ -21,9 +21,18 @@ class WP_Calendar_Admin {
      * Display main dashboard
      */
     public function display_dashboard() {
-        $calendars = $this->calendar_model->get_all_calendars(20, 0);
         $user_id = get_current_user_id();
-        $user_calendars = $this->calendar_model->get_user_calendars($user_id);
+        
+        // Get calendars from database directly (simplified)
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'wcm_calendars';
+        $user_calendars = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM $table_name WHERE (owner_id = %d OR is_public = 1) AND is_active = 1 ORDER BY name",
+                $user_id
+            ), 
+            ARRAY_A
+        );
         
         ?>
         <div class="wrap">
@@ -78,7 +87,7 @@ class WP_Calendar_Admin {
                                                         <span class="wcm-calendar-color" 
                                                               style="background-color: <?php echo esc_attr($calendar['color']); ?>;"></span>
                                                         <?php echo esc_html($calendar['name']); ?>
-                                                        <small>(<?php echo esc_html($calendar['user_permission']); ?>)</small>
+                                                        <small>(owner)</small>
                                                     </label>
                                                 </div>
                                             <?php endforeach; ?>
@@ -107,11 +116,9 @@ class WP_Calendar_Admin {
                                             <select id="wcm-event-calendar" name="calendar_id" class="widefat" required>
                                                 <option value=""><?php _e('Select Calendar', 'wp-calendar-manager'); ?></option>
                                                 <?php foreach ($user_calendars as $calendar): ?>
-                                                    <?php if (in_array($calendar['user_permission'], ['owner', 'admin', 'write'])): ?>
-                                                        <option value="<?php echo esc_attr($calendar['id']); ?>">
-                                                            <?php echo esc_html($calendar['name']); ?>
-                                                        </option>
-                                                    <?php endif; ?>
+                                                    <option value="<?php echo esc_attr($calendar['id']); ?>" <?php selected($calendar['is_default'], 1); ?>>
+                                                        <?php echo esc_html($calendar['name']); ?>
+                                                    </option>
                                                 <?php endforeach; ?>
                                             </select>
                                         </p>
@@ -128,6 +135,19 @@ class WP_Calendar_Admin {
                                                 <input type="checkbox" id="wcm-event-all-day" name="is_all_day">
                                                 <?php _e('All Day Event', 'wp-calendar-manager'); ?>
                                             </label>
+                                        </p>
+                                        <p>
+                                            <label for="wcm-event-recurrence"><?php _e('Repeat', 'wp-calendar-manager'); ?></label>
+                                            <select id="wcm-event-recurrence" name="recurrence_type" class="widefat">
+                                                <option value="none"><?php _e('No repeat', 'wp-calendar-manager'); ?></option>
+                                                <option value="weekly"><?php _e('Every week', 'wp-calendar-manager'); ?></option>
+                                                <option value="weekdays"><?php _e('Monday to Friday', 'wp-calendar-manager'); ?></option>
+                                            </select>
+                                        </p>
+                                        <p id="wcm-recurrence-options" class="wcm-recurrence-end-field">
+                                            <label for="wcm-event-end-date"><?php _e('Repeat until', 'wp-calendar-manager'); ?></label>
+                                            <input type="date" id="wcm-event-end-date" name="recurrence_end_date" class="widefat">
+                                            <small class="description"><?php _e('Leave empty to repeat indefinitely', 'wp-calendar-manager'); ?></small>
                                         </p>
                                         <p>
                                             <label for="wcm-event-description"><?php _e('Description', 'wp-calendar-manager'); ?></label>
@@ -176,6 +196,19 @@ class WP_Calendar_Admin {
                                 <input type="checkbox" id="wcm-modal-event-all-day" name="is_all_day">
                                 <?php _e('All Day Event', 'wp-calendar-manager'); ?>
                             </label>
+                        </p>
+                        <p>
+                            <label for="wcm-modal-event-recurrence"><?php _e('Repeat', 'wp-calendar-manager'); ?></label>
+                            <select id="wcm-modal-event-recurrence" name="recurrence_type" class="widefat">
+                                <option value="none"><?php _e('No repeat', 'wp-calendar-manager'); ?></option>
+                                <option value="weekly"><?php _e('Every week', 'wp-calendar-manager'); ?></option>
+                                <option value="weekdays"><?php _e('Monday to Friday', 'wp-calendar-manager'); ?></option>
+                            </select>
+                        </p>
+                        <p id="wcm-modal-recurrence-options" style="display: none;">
+                            <label for="wcm-modal-event-end-date"><?php _e('Repeat until', 'wp-calendar-manager'); ?></label>
+                            <input type="date" id="wcm-modal-event-end-date" name="recurrence_end_date" class="widefat">
+                            <small class="description"><?php _e('Leave empty to repeat indefinitely', 'wp-calendar-manager'); ?></small>
                         </p>
                         <p>
                             <label for="wcm-modal-event-location"><?php _e('Location', 'wp-calendar-manager'); ?></label>
