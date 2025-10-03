@@ -140,9 +140,20 @@ class WP_Calendar_Admin {
                                             <label for="wcm-event-recurrence"><?php _e('Repeat', 'wp-calendar-manager'); ?></label>
                                             <select id="wcm-event-recurrence" name="recurrence_type" class="widefat">
                                                 <option value="none"><?php _e('No repeat', 'wp-calendar-manager'); ?></option>
-                                                <option value="weekly"><?php _e('Every week', 'wp-calendar-manager'); ?></option>
-                                                <option value="weekdays"><?php _e('Monday to Friday', 'wp-calendar-manager'); ?></option>
+                                                <optgroup label="<?php _e('Daily', 'wp-calendar-manager'); ?>">
+                                                    <option value="daily"><?php _e('Every day', 'wp-calendar-manager'); ?></option>
+                                                    <option value="weekdays"><?php _e('Monday to Friday only', 'wp-calendar-manager'); ?></option>
+                                                </optgroup>
+                                                <optgroup label="<?php _e('Weekly', 'wp-calendar-manager'); ?>">
+                                                    <option value="weekly"><?php _e('Same day every week', 'wp-calendar-manager'); ?></option>
+                                                </optgroup>
+                                                <optgroup label="<?php _e('Monthly', 'wp-calendar-manager'); ?>">
+                                                    <option value="monthly"><?php _e('Same date every month', 'wp-calendar-manager'); ?></option>
+                                                </optgroup>
                                             </select>
+                                            <small class="description">
+                                                <?php _e('Choose how often this event should repeat', 'wp-calendar-manager'); ?>
+                                            </small>
                                         </p>
                                         <p id="wcm-recurrence-options" class="wcm-recurrence-end-field">
                                             <label for="wcm-event-end-date"><?php _e('Repeat until', 'wp-calendar-manager'); ?></label>
@@ -201,9 +212,20 @@ class WP_Calendar_Admin {
                             <label for="wcm-modal-event-recurrence"><?php _e('Repeat', 'wp-calendar-manager'); ?></label>
                             <select id="wcm-modal-event-recurrence" name="recurrence_type" class="widefat">
                                 <option value="none"><?php _e('No repeat', 'wp-calendar-manager'); ?></option>
-                                <option value="weekly"><?php _e('Every week', 'wp-calendar-manager'); ?></option>
-                                <option value="weekdays"><?php _e('Monday to Friday', 'wp-calendar-manager'); ?></option>
+                                <optgroup label="<?php _e('Daily', 'wp-calendar-manager'); ?>">
+                                    <option value="daily"><?php _e('Every day', 'wp-calendar-manager'); ?></option>
+                                    <option value="weekdays"><?php _e('Monday to Friday only', 'wp-calendar-manager'); ?></option>
+                                </optgroup>
+                                <optgroup label="<?php _e('Weekly', 'wp-calendar-manager'); ?>">
+                                    <option value="weekly"><?php _e('Same day every week', 'wp-calendar-manager'); ?></option>
+                                </optgroup>
+                                <optgroup label="<?php _e('Monthly', 'wp-calendar-manager'); ?>">
+                                    <option value="monthly"><?php _e('Same date every month', 'wp-calendar-manager'); ?></option>
+                                </optgroup>
                             </select>
+                            <small class="description">
+                                <?php _e('Choose how often this event should repeat', 'wp-calendar-manager'); ?>
+                            </small>
                         </p>
                         <p id="wcm-modal-recurrence-options" style="display: none;">
                             <label for="wcm-modal-event-end-date"><?php _e('Repeat until', 'wp-calendar-manager'); ?></label>

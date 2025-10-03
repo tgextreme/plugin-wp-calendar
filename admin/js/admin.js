@@ -126,7 +126,8 @@
                 self.saveEvent($(this));
             });
             
-            $('#wcm-modal-delete').on('click', function() {
+            $('#wcm-modal-delete').off('click').on('click', function() {
+                console.log('WCM: Clic en botón eliminar del modal');
                 self.deleteEvent();
             });
             
@@ -153,11 +154,19 @@
             // Recurrence field toggle
             $(document).on('change', '#wcm-event-recurrence, #wcm-modal-event-recurrence', function() {
                 var $this = $(this);
-                var $endDateField = $('#wcm-recurrence-options');
+                var recurrenceValue = $this.val();
                 
-                console.log('Recurrence changed to:', $this.val());
+                console.log('Recurrence changed to:', recurrenceValue);
                 
-                if ($this.val() && $this.val() !== 'none') {
+                // Determinar el campo de fecha final correcto según el contexto
+                var $endDateField;
+                if ($this.attr('id') === 'wcm-modal-event-recurrence') {
+                    $endDateField = $('#wcm-modal-recurrence-options');
+                } else {
+                    $endDateField = $('#wcm-recurrence-options');
+                }
+                
+                if (recurrenceValue && recurrenceValue !== 'none') {
                     $endDateField.show();
                     console.log('Showing recurrence end date field');
                 } else {
@@ -275,6 +284,12 @@
             console.log('Recurrence type value:', $('#wcm-event-recurrence').val());
             console.log('Recurrence end date value:', $('#wcm-event-end-date').val());
             
+            // Verificar que los campos existan en el DOM
+            console.log('Recurrence field exists:', $('#wcm-event-recurrence').length);
+            console.log('Recurrence end date field exists:', $('#wcm-event-end-date').length);
+            console.log('Recurrence field visible:', $('#wcm-event-recurrence').is(':visible'));
+            console.log('Recurrence end date field visible:', $('#wcm-event-end-date').is(':visible'));
+            
             // Validate required fields
             if (!formData.title) {
                 alert(wcm_i18n.title_required || 'Please enter a title for the event');
@@ -310,6 +325,9 @@
         },
         
         openEventModal: function(event) {
+            console.log('WCM: Abriendo modal para evento:', event);
+            console.log('WCM: Extended props:', event.extendedProps);
+            
             $('#wcm-modal-event-id').val(event.id);
             $('#wcm-modal-event-title').val(event.title);
             $('#wcm-modal-event-start').val(this.formatDateTimeLocal(event.start));
@@ -318,6 +336,45 @@
             $('#wcm-modal-event-location').val(event.extendedProps.location || '');
             $('#wcm-modal-event-description').val(event.extendedProps.description || '');
             
+            // Cargar datos de recurrencia - necesitamos obtenerlos del servidor
+            var eventId = event.id;
+            var self = this;
+            
+            // Obtener datos completos del evento desde el servidor
+            $.get(wcm_ajax.ajax_url, {
+                action: 'wcm_get_event',
+                nonce: wcm_ajax.nonce,
+                id: eventId
+            }, function(response) {
+                if (response.success && response.data.event) {
+                    var eventData = response.data.event;
+                    console.log('WCM: Datos completos del evento:', eventData);
+                    
+                    // Mapear recurrence_rule a recurrence_type para el dropdown
+                    var recurrenceType = 'none';
+                    if (eventData.recurrence_rule && eventData.recurrence_rule !== 'none' && eventData.recurrence_rule !== '') {
+                        if (eventData.recurrence_rule.indexOf('child_of_') === -1) {
+                            // Es el evento padre, usar su regla
+                            recurrenceType = eventData.recurrence_rule;
+                        }
+                    }
+                    
+                    console.log('WCM: Tipo de recurrencia a establecer:', recurrenceType);
+                    
+                    // Establecer el valor del dropdown de recurrencia
+                    if ($('#wcm-modal-event-recurrence').length) {
+                        $('#wcm-modal-event-recurrence').val(recurrenceType);
+                        $('#wcm-modal-event-recurrence').trigger('change');
+                    }
+                    
+                    // Establecer fecha final de recurrencia si existe
+                    if ($('#wcm-modal-event-end-date').length && eventData.recurrence_until_date) {
+                        $('#wcm-modal-event-end-date').val(eventData.recurrence_until_date);
+                    }
+                }
+            });
+            
+            console.log('WCM: Modal poblado, mostrando modal');
             $('#wcm-event-modal').show();
         },
         
@@ -330,7 +387,10 @@
             var formData = $form.serialize();
             formData += '&action=wcm_update_event&nonce=' + wcm_ajax.nonce;
             
+            console.log('WCM: Guardando evento, datos del formulario:', formData);
+            
             $.post(wcm_ajax.ajax_url, formData, function(response) {
+                console.log('WCM: Respuesta de actualización:', response);
                 if (response.success) {
                     WCMAdmin.closeModal();
                     WCMAdmin.calendar.refetchEvents();
@@ -338,84 +398,154 @@
                 } else {
                     WCMAdmin.showNotice(response.data || 'Error updating event', 'error');
                 }
-            }).fail(function() {
+            }).fail(function(xhr, status, error) {
+                console.error('WCM: Error actualizando evento:', {xhr, status, error});
                 WCMAdmin.showNotice('Network error. Please try again.', 'error');
             });
         },
         
         deleteEvent: function() {
+            console.log('WCM: Función deleteEvent llamada');
             var eventId = $('#wcm-modal-event-id').val();
+            console.log('WCM: ID del evento a eliminar:', eventId);
+            
+            if (!eventId) {
+                console.error('WCM: No se encontró ID del evento');
+                WCMAdmin.showNotice('Error: No se pudo obtener el ID del evento', 'error');
+                return;
+            }
             
             // First check if this is a recurring event
+            console.log('WCM: Haciendo petición GET para obtener evento');
             $.get(wcm_ajax.ajax_url, {
                 action: 'wcm_get_event',
                 nonce: wcm_ajax.nonce,
                 id: eventId
             }, function(response) {
+                console.log('WCM: Respuesta GET recibida:', response);
                 if (response.success) {
                     var event = response.data.event;
+                    console.log('WCM: Datos del evento:', event);
+                    console.log('WCM: Regla de recurrencia:', event.recurrence_rule);
                     var isRecurring = event.recurrence_rule && event.recurrence_rule !== 'none' && event.recurrence_rule !== '';
+                    console.log('WCM: ¿Es recurrente?:', isRecurring);
                     
                     if (isRecurring) {
-                        // Show custom confirmation for recurring events
-                        var message = wcm_ajax.strings.delete_recurring_confirmation || 
-                                    'This is a recurring event. Do you want to delete all future occurrences?';
+                        console.log('WCM: Evento recurrente, mostrando diálogo personalizado');
                         
-                        var deleteOnlyThis = wcm_ajax.strings.delete_only_this || 'Delete only this event';
-                        var deleteAllFuture = wcm_ajax.strings.delete_all_future || 'Delete this and all future events';
+                        // Por ahora, simplificar para eventos recurrentes
+                        var userChoice = confirm('Este es un evento recurrente.\n\n¿Quieres eliminar TODOS los eventos futuros de esta serie?\n\n- OK: Eliminar esta y todas las futuras ocurrencias\n- Cancelar: Eliminar solo esta ocurrencia');
                         
-                        // Create custom confirmation dialog
-                        var confirmHtml = '<div id="wcm-delete-confirmation" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000;">' +
-                            '<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 5px; max-width: 400px;">' +
-                            '<h3>' + message + '</h3>' +
-                            '<button id="wcm-delete-single" class="button" style="margin-right: 10px;">' + deleteOnlyThis + '</button>' +
-                            '<button id="wcm-delete-future" class="button button-primary" style="margin-right: 10px;">' + deleteAllFuture + '</button>' +
-                            '<button id="wcm-delete-cancel" class="button" style="margin-left: 10px;">Cancel</button>' +
-                            '</div></div>';
-                        
-                        $('body').append(confirmHtml);
-                        
-                        // Handle confirmation choices
-                        $('#wcm-delete-single').on('click', function() {
-                            WCMAdmin.performDelete(eventId, false);
-                            $('#wcm-delete-confirmation').remove();
-                        });
-                        
-                        $('#wcm-delete-future').on('click', function() {
-                            WCMAdmin.performDelete(eventId, true);
-                            $('#wcm-delete-confirmation').remove();
-                        });
-                        
-                        $('#wcm-delete-cancel').on('click', function() {
-                            $('#wcm-delete-confirmation').remove();
-                        });
+                        if (userChoice !== null) {
+                            console.log('WCM: Usuario eligió eliminar futuros:', userChoice);
+                            WCMAdmin.performDelete(eventId, userChoice);
+                        } else {
+                            console.log('WCM: Usuario canceló eliminación');
+                        }
                         
                     } else {
+                        console.log('WCM: Evento no recurrente, mostrando confirmación simple');
                         // Regular event deletion
-                        if (confirm(wcm_ajax.strings.confirm_delete)) {
+                        var confirmMessage = (wcm_ajax.strings && wcm_ajax.strings.confirm_delete) 
+                            ? wcm_ajax.strings.confirm_delete 
+                            : '¿Estás seguro de que quieres eliminar este evento?';
+                        console.log('WCM: Mensaje de confirmación:', confirmMessage);
+                        
+                        if (confirm(confirmMessage)) {
+                            console.log('WCM: Usuario confirmó eliminación');
                             WCMAdmin.performDelete(eventId, false);
+                        } else {
+                            console.log('WCM: Usuario canceló eliminación');
                         }
                     }
+                } else {
+                    console.error('WCM: Error al obtener evento:', response);
+                    // Si no podemos obtener el evento, proceder con eliminación simple
+                    if (confirm('¿Estás seguro de que quieres eliminar este evento?')) {
+                        WCMAdmin.performDelete(eventId, false);
+                    }
+                }
+            }).fail(function(xhr, status, error) {
+                console.error('WCM: Error en petición GET:', {xhr: xhr, status: status, error: error});
+                // Si falla la petición, proceder con eliminación simple
+                if (confirm('¿Estás seguro de que quieres eliminar este evento?')) {
+                    WCMAdmin.performDelete(eventId, false);
                 }
             });
         },
         
         performDelete: function(eventId, deleteFuture) {
-            $.post(wcm_ajax.ajax_url, {
+            console.log('WCM: Iniciando eliminación de evento', eventId);
+            
+            // Mostrar indicador de carga
+            WCMAdmin.showNotice('Eliminando evento...', 'info');
+            
+            var ajaxData = {
                 action: 'wcm_delete_event',
                 nonce: wcm_ajax.nonce,
                 event_id: eventId,
-                delete_future: deleteFuture
-            }, function(response) {
-                if (response.success) {
-                    WCMAdmin.closeModal();
-                    WCMAdmin.calendar.refetchEvents();
-                    WCMAdmin.showNotice(wcm_ajax.strings.event_deleted || 'Event deleted successfully', 'success');
-                } else {
-                    WCMAdmin.showNotice(response.data || 'Error deleting event', 'error');
+                delete_future: deleteFuture || false
+            };
+            
+            console.log('WCM: Datos AJAX:', ajaxData);
+            console.log('WCM: URL AJAX:', wcm_ajax.ajax_url);
+            
+            $.ajax({
+                url: wcm_ajax.ajax_url,
+                type: 'POST',
+                data: ajaxData,
+                dataType: 'json',
+                timeout: 30000, // 30 segundos timeout
+                success: function(response) {
+                    console.log('WCM: Respuesta exitosa:', response);
+                    
+                    if (response && response.success) {
+                        WCMAdmin.closeModal();
+                        
+                        // Refrescar calendario
+                        if (WCMAdmin.calendar) {
+                            WCMAdmin.calendar.refetchEvents();
+                        }
+                        
+                        WCMAdmin.showNotice(response.data || 'Evento eliminado exitosamente', 'success');
+                    } else {
+                        console.error('WCM: Error en respuesta:', response);
+                        WCMAdmin.showNotice(
+                            (response && response.data) ? response.data : 'Error al eliminar el evento', 
+                            'error'
+                        );
+                        // Cerrar modal después de 3 segundos en caso de error
+                        setTimeout(function() {
+                            WCMAdmin.closeModal();
+                        }, 3000);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('WCM: Error AJAX:', {
+                        status: status,
+                        error: error,
+                        responseText: xhr.responseText,
+                        statusCode: xhr.status
+                    });
+                    
+                    var errorMsg = 'Error de conexión';
+                    
+                    if (xhr.status === 403) {
+                        errorMsg = 'Sin permisos para eliminar eventos';
+                    } else if (xhr.status === 404) {
+                        errorMsg = 'Función de eliminación no encontrada';
+                    } else if (xhr.status === 500) {
+                        errorMsg = 'Error del servidor: ' + error;
+                    } else if (status === 'timeout') {
+                        errorMsg = 'Tiempo de espera agotado';
+                    }
+                    
+                    WCMAdmin.showNotice(errorMsg, 'error');
+                    // Cerrar modal después de 3 segundos en caso de error
+                    setTimeout(function() {
+                        WCMAdmin.closeModal();
+                    }, 3000);
                 }
-            }).fail(function() {
-                WCMAdmin.showNotice('Network error. Please try again.', 'error');
             });
         },
         
@@ -512,22 +642,47 @@
         },
         
         performDeleteFromList: function(eventId, deleteFuture) {
-            $.post(wcm_ajax.ajax_url, {
-                action: 'wcm_delete_event',
-                nonce: wcm_ajax.nonce,
-                event_id: eventId,
-                delete_future: deleteFuture
-            }, function(response) {
-                if (response.success) {
-                    $('tr[data-event-id="' + eventId + '"]').fadeOut(function() {
-                        $(this).remove();
+            console.log('WCM: Eliminando desde lista, evento ID:', eventId);
+            
+            WCMAdmin.showNotice('Eliminando evento...', 'info');
+            
+            $.ajax({
+                url: wcm_ajax.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wcm_delete_event',
+                    nonce: wcm_ajax.nonce,
+                    event_id: eventId,
+                    delete_future: deleteFuture || false
+                },
+                dataType: 'json',
+                timeout: 30000,
+                success: function(response) {
+                    console.log('WCM: Eliminación desde lista exitosa:', response);
+                    
+                    if (response && response.success) {
+                        // Remover fila de la tabla
+                        $('tr[data-event-id="' + eventId + '"]').fadeOut(function() {
+                            $(this).remove();
+                        });
+                        
+                        WCMAdmin.showNotice(response.data || 'Evento eliminado exitosamente', 'success');
+                    } else {
+                        WCMAdmin.showNotice(
+                            (response && response.data) ? response.data : 'Error al eliminar evento',
+                            'error'
+                        );
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('WCM: Error eliminando desde lista:', {
+                        status: status,
+                        error: error,
+                        responseText: xhr.responseText
                     });
-                    WCMAdmin.showNotice(wcm_ajax.strings.event_deleted || 'Event deleted successfully', 'success');
-                } else {
-                    WCMAdmin.showNotice(response.data || 'Error deleting event', 'error');
+                    
+                    WCMAdmin.showNotice('Error de conexión: ' + error, 'error');
                 }
-            }).fail(function() {
-                WCMAdmin.showNotice('Network error. Please try again.', 'error');
             });
         },
         

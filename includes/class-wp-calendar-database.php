@@ -60,6 +60,7 @@ class WP_Calendar_Database {
             created_by bigint(20) unsigned NOT NULL,
             updated_by bigint(20) unsigned,
             recurrence_rule varchar(500),
+            recurrence_pattern enum('none', 'daily', 'weekly_same_day', 'weekdays_only', 'weekly_all_days', 'monthly_same_date', 'monthly_same_weekday') DEFAULT 'none',
             recurrence_until_date date,
             parent_event_id int(11),
             status enum('confirmed', 'tentative', 'cancelled') DEFAULT 'confirmed',
@@ -71,6 +72,7 @@ class WP_Calendar_Database {
             INDEX idx_calendar_datetime (calendar_id, start_datetime),
             INDEX idx_datetime_range (start_datetime, end_datetime),
             INDEX idx_created_by (created_by),
+            INDEX idx_recurrence_pattern (recurrence_pattern),
             INDEX idx_recurrence_until (recurrence_until_date)
         ) $charset_collate;";
         

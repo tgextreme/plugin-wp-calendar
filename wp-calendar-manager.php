@@ -249,9 +249,13 @@ class WP_Calendar_Manager {
      * Ensure capabilities are present (run on admin_init)
      */
     public function ensure_capabilities() {
-        // Check if capabilities need to be added
-        if (!current_user_can('manage_calendars') && current_user_can('administrator')) {
-            $this->add_capabilities();
+        // Check if capabilities need to be added for administrators
+        if (current_user_can('manage_options')) {
+            $role = get_role('administrator');
+            if ($role && !$role->has_cap('manage_calendar_events')) {
+                error_log('WCM: Adding missing capabilities to administrator role');
+                $this->add_capabilities();
+            }
         }
     }
     
@@ -439,7 +443,8 @@ class WP_Calendar_Manager {
         $table_name = $wpdb->prefix . 'wcm_events';
         $calendars_table = $wpdb->prefix . 'wcm_calendars';
         
-        // Get events from database
+        // Get events from database - Include all events (parent + children)
+        // This is correct, we want to show all event instances
         $sql = $wpdb->prepare(
             "SELECT e.*, c.name as calendar_name, c.color as calendar_color 
              FROM $table_name e 
@@ -545,6 +550,17 @@ class WP_Calendar_Manager {
             $recurrence_rule = $recurrence_type;
         }
         
+        // Mapear recurrence_type a recurrence_pattern
+        $pattern_map = array(
+            'daily' => 'daily',
+            'weekly' => 'weekly_same_day',
+            'weekdays' => 'weekdays_only',
+            'monthly' => 'monthly_same_date',
+            'none' => 'none'
+        );
+        
+        $recurrence_pattern = $pattern_map[$recurrence_type] ?? 'none';
+        
         $event_data = array(
             'calendar_id' => $calendar_id,
             'title' => $title,
@@ -558,6 +574,7 @@ class WP_Calendar_Manager {
             'priority' => 'normal',
             'visibility' => 'public',
             'recurrence_rule' => $recurrence_rule,
+            'recurrence_pattern' => $recurrence_pattern,
             'recurrence_until_date' => $recurrence_end_date ?: null
         );
         
@@ -566,7 +583,7 @@ class WP_Calendar_Manager {
         $result = $wpdb->insert(
             $table_name,
             $event_data,
-            array('%d', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s')
+            array('%d', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s')
         );
         
         if ($result !== false) {
@@ -603,81 +620,107 @@ class WP_Calendar_Manager {
     }
     
     public function ajax_delete_event() {
-        check_ajax_referer('wcm_nonce', 'nonce');
+        // Limpiar cualquier output previo
+        ob_clean();
         
-        if (!current_user_can('manage_calendar_events')) {
-            wp_die(__('You do not have sufficient permissions.', 'wp-calendar-manager'));
-        }
+        // Configurar headers
+        header('Content-Type: application/json');
         
-        global $wpdb;
-        
-        $event_id = intval($_POST['event_id']);
-        $delete_future = isset($_POST['delete_future']) ? $_POST['delete_future'] === 'true' : false;
-        
-        if (empty($event_id)) {
-            wp_send_json_error(__('Invalid event ID.', 'wp-calendar-manager'));
-            return;
-        }
-        
-        // Get event details first
-        $event = $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM {$wpdb->prefix}wcm_events WHERE id = %d",
-            $event_id
-        ));
-        
-        if (!$event) {
-            wp_send_json_error(__('Event not found.', 'wp-calendar-manager'));
-            return;
-        }
-        
-        // Check if this is a recurring event
-        $is_recurring = !empty($event->recurrence_rule) && $event->recurrence_rule !== 'none';
-        $is_child_event = strpos($event->recurrence_rule, 'child_of_') === 0;
-        
-        if ($is_recurring || $is_child_event) {
-            if ($delete_future) {
-                // Delete this event and all future occurrences
-                if ($is_child_event) {
-                    // Get parent event ID
-                    $parent_id = str_replace('child_of_', '', $event->recurrence_rule);
-                    
-                    // Delete all child events from this date forward
-                    $wpdb->query($wpdb->prepare(
-                        "DELETE FROM {$wpdb->prefix}wcm_events 
-                         WHERE recurrence_rule = %s 
-                         AND start_datetime >= %s",
-                        'child_of_' . $parent_id,
-                        $event->start_datetime
-                    ));
-                } else {
-                    // This is the parent event, delete it and all children
-                    $wpdb->delete(
-                        $wpdb->prefix . 'wcm_events',
-                        array('recurrence_rule' => 'child_of_' . $event_id),
-                        array('%s')
-                    );
-                }
+        try {
+            // Log inicial
+            error_log('WCM: ajax_delete_event iniciado');
+            
+            // Verificar si es una petición POST
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                error_log('WCM: No es una petición POST');
+                wp_send_json_error('Método no permitido');
+                return;
             }
             
-            // Delete the current event
-            $result = $wpdb->delete(
-                $wpdb->prefix . 'wcm_events',
+            // Verificar nonce de forma más permisiva
+            if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'wcm_nonce')) {
+                error_log('WCM: Nonce inválido o faltante');
+                wp_send_json_error('Token de seguridad inválido');
+                return;
+            }
+            
+            // Verificar permisos básicos
+            if (!is_user_logged_in()) {
+                error_log('WCM: Usuario no está logueado');
+                wp_send_json_error('Debes estar logueado');
+                return;
+            }
+            
+            // Verificar permisos (más permisivo)
+            if (!current_user_can('manage_options') && !current_user_can('manage_calendar_events') && !current_user_can('edit_posts')) {
+                error_log('WCM: Usuario sin permisos suficientes');
+                wp_send_json_error('Permisos insuficientes');
+                return;
+            }
+            
+            // Obtener y validar event_id
+            $event_id = isset($_POST['event_id']) ? intval($_POST['event_id']) : 0;
+            
+            if ($event_id <= 0) {
+                error_log('WCM: ID de evento inválido: ' . $event_id);
+                wp_send_json_error('ID de evento inválido');
+                return;
+            }
+            
+            error_log("WCM: Intentando eliminar evento ID: $event_id");
+            
+            global $wpdb;
+            $table_name = $wpdb->prefix . 'wcm_events';
+            
+            // Verificar que el evento existe
+            $event_exists = $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM $table_name WHERE id = %d",
+                $event_id
+            ));
+            
+            if (!$event_exists) {
+                error_log("WCM: Evento no encontrado con ID: $event_id");
+                wp_send_json_error('Evento no encontrado');
+                return;
+            }
+            
+            // ELIMINACIÓN SIMPLE - Solo eliminar el evento especificado
+            $deleted = $wpdb->delete(
+                $table_name,
                 array('id' => $event_id),
                 array('%d')
             );
-        } else {
-            // Regular event deletion
-            $result = $wpdb->delete(
-                $wpdb->prefix . 'wcm_events',
-                array('id' => $event_id),
-                array('%d')
-            );
-        }
-        
-        if ($result !== false) {
-            wp_send_json_success(__('Event deleted successfully.', 'wp-calendar-manager'));
-        } else {
-            wp_send_json_error(__('Failed to delete event.', 'wp-calendar-manager'));
+            
+            if ($deleted === false) {
+                $error = $wpdb->last_error ?: 'Error desconocido en la base de datos';
+                error_log("WCM: Error en la eliminación: $error");
+                wp_send_json_error("Error al eliminar: $error");
+                return;
+            }
+            
+            if ($deleted > 0) {
+                error_log("WCM: Evento eliminado exitosamente, filas afectadas: $deleted");
+                
+                // También eliminar eventos hijos si existen (opcional)
+                $child_deleted = $wpdb->delete(
+                    $table_name,
+                    array('recurrence_rule' => 'child_of_' . $event_id),
+                    array('%s')
+                );
+                
+                if ($child_deleted > 0) {
+                    error_log("WCM: También se eliminaron $child_deleted eventos recurrentes");
+                }
+                
+                wp_send_json_success('Evento eliminado correctamente');
+            } else {
+                error_log("WCM: No se eliminó ninguna fila");
+                wp_send_json_error('No se pudo eliminar el evento');
+            }
+            
+        } catch (Exception $e) {
+            error_log('WCM: Excepción en eliminación: ' . $e->getMessage());
+            wp_send_json_error('Error interno: ' . $e->getMessage());
         }
     }
     
@@ -830,8 +873,8 @@ class WP_Calendar_Manager {
     }
     
     /**
-     * Create recurring events - SIMPLE with until_date
-     * Repite el evento hasta la fecha especificada en recurrence_until_date
+     * Create recurring events - ENHANCED with multiple patterns
+     * Soporta múltiples patrones de recurrencia con recurrence_pattern
      */
     private function create_recurring_events($event_id, $recurrence_type, $end_date, $event_data) {
         global $wpdb;
@@ -840,19 +883,36 @@ class WP_Calendar_Manager {
             return array();
         }
         
-        // Si no hay fecha final, usar 2 meses por defecto
+        // Si no hay fecha final, usar 6 semanas por defecto (más realista para pruebas)
         if (empty($end_date)) {
-            $end_date = date('Y-m-d', strtotime('+2 months'));
+            $end_date = date('Y-m-d', strtotime('+6 weeks'));
         }
         
-        // Actualizar el evento original con la fecha hasta
+        error_log("WCM: Starting recurring event creation - Type: $recurrence_type, Until: $end_date");
+        
+        // Mapear recurrence_type a recurrence_pattern para compatibilidad
+        $pattern_map = array(
+            'daily' => 'daily',
+            'weekly' => 'weekly_same_day',
+            'weekdays' => 'weekdays_only',
+            'monthly' => 'monthly_same_date'
+        );
+        
+        $recurrence_pattern = $pattern_map[$recurrence_type] ?? 'weekly_same_day';
+        
+        // Actualizar el evento original con la fecha hasta y el patrón
         $wpdb->update(
             $wpdb->prefix . 'wcm_events',
-            array('recurrence_until_date' => $end_date),
+            array(
+                'recurrence_until_date' => $end_date,
+                'recurrence_pattern' => $recurrence_pattern
+            ),
             array('id' => $event_id),
-            array('%s'),
+            array('%s', '%s'),
             array('%d')
         );
+        
+        error_log("WCM: Creating recurring events - Pattern: $recurrence_pattern, Until: $end_date");
         
         // Obtener fecha del evento original
         $original_start = new DateTime($event_data['start_datetime']);
@@ -861,21 +921,62 @@ class WP_Calendar_Manager {
         
         $created_events = array();
         $current_date = clone $original_start;
+        $count = 0;
+        $max_events = 20; // Límite más conservador para evitar saturación
         
-        // Crear eventos hasta la fecha límite
-        while (true) {
-            // Avanzar según el tipo de recurrencia
-            if ($recurrence_type === 'weekly') {
-                $current_date->add(new DateInterval('P1W')); // +1 semana
-            } elseif ($recurrence_type === 'weekdays') {
-                // Avanzar al siguiente día laborable
-                do {
-                    $current_date->add(new DateInterval('P1D'));
-                } while ($current_date->format('N') > 5); // Solo L-V
+        // Generar eventos recurrentes individuales
+        while ($count < $max_events) {
+            // Calcular la SIGUIENTE fecha según el patrón
+            switch ($recurrence_type) {
+                case 'daily':
+                    $current_date->add(new DateInterval('P1D')); // +1 día
+                    break;
+                    
+                case 'weekly':
+                    $current_date->add(new DateInterval('P7D')); // +7 días exactos
+                    break;
+                    
+                case 'weekdays':
+                    // Solo días laborables (L-V)
+                    do {
+                        $current_date->add(new DateInterval('P1D'));
+                    } while ($current_date->format('N') > 5); // N: 1=lunes, 7=domingo
+                    break;
+                    
+                case 'monthly':
+                    $current_date->add(new DateInterval('P1M')); // +1 mes
+                    break;
+                    
+                case 'monthly_same_weekday':
+                    // Mismo día de la semana de la semana correspondiente del mes
+                    $original_day_of_week = (int)$original_start->format('N'); // 1=lunes, 7=domingo
+                    $original_week_of_month = ceil($original_start->format('j') / 7);
+                    
+                    $current_date->add(new DateInterval('P1M'));
+                    
+                    // Ajustar al día correcto de la semana en la semana correcta
+                    $first_day_of_month = clone $current_date;
+                    $first_day_of_month->setDate($current_date->format('Y'), $current_date->format('n'), 1);
+                    
+                    // Encontrar la semana correcta
+                    $target_week_start = clone $first_day_of_month;
+                    $target_week_start->add(new DateInterval('P' . (($original_week_of_month - 1) * 7) . 'D'));
+                    
+                    // Encontrar el día correcto de esa semana
+                    while ($target_week_start->format('N') != $original_day_of_week) {
+                        $target_week_start->add(new DateInterval('P1D'));
+                    }
+                    
+                    $current_date = $target_week_start;
+                    break;
+                    
+                default:
+                    $current_date->add(new DateInterval('P1W')); // Por defecto semanal
             }
             
             // Si pasamos la fecha límite, parar
             if ($current_date > $until_date) {
+                error_log("WCM: Reached end date limit. Created $count events.");
                 break;
             }
             
@@ -901,17 +1002,23 @@ class WP_Calendar_Manager {
                     'created_by' => $event_data['created_by'],
                     'created_at' => current_time('mysql'),
                     'recurrence_rule' => 'child_of_' . $event_id,
+                    'recurrence_pattern' => $recurrence_pattern,
                     'recurrence_until_date' => $end_date,
-                    'is_all_day' => $event_data['is_all_day']
+                    'is_all_day' => $event_data['is_all_day'],
+                    'parent_event_id' => $event_id
                 ),
-                array('%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d')
+                array('%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%d', '%d')
             );
             
             if ($result !== false) {
                 $created_events[] = $wpdb->insert_id;
+                error_log("WCM: Created recurring event ID " . $wpdb->insert_id . " for date " . $current_date->format('Y-m-d H:i:s'));
+            } else {
+                error_log("WCM: Failed to create recurring event: " . $wpdb->last_error);
             }
         }
         
+        error_log("WCM: Total recurring events created: " . count($created_events));
         return $created_events;
     }
     
@@ -933,3 +1040,11 @@ class WP_Calendar_Manager {
 
 // Initialize the plugin immediately
 WP_Calendar_Manager::get_instance();
+
+/**
+ * Global function for plugin initialization
+ * Used for plugin status verification
+ */
+function wp_calendar_manager_init() {
+    return WP_Calendar_Manager::get_instance();
+}
