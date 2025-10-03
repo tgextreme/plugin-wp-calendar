@@ -298,6 +298,15 @@ class WP_Calendar_Manager {
         
         add_submenu_page(
             'wp-calendar-manager',
+            __('Modificar Calendario', 'wp-calendar-manager'),
+            __('Modificar Calendario', 'wp-calendar-manager'),
+            'manage_calendars',
+            'wp-calendar-edit',
+            array($this, 'admin_edit_calendar')
+        );
+        
+        add_submenu_page(
+            'wp-calendar-manager',
             __('Events', 'wp-calendar-manager'),
             __('Events', 'wp-calendar-manager'),
             'manage_calendar_events',
@@ -419,6 +428,11 @@ class WP_Calendar_Manager {
         $admin->display_add_calendar();
     }
     
+    public function admin_edit_calendar() {
+        $admin = new WP_Calendar_Admin();
+        $admin->display_edit_calendar();
+    }
+    
     public function admin_events() {
         $admin = new WP_Calendar_Admin();
         $admin->display_events();
@@ -467,8 +481,11 @@ class WP_Calendar_Manager {
                     'allDay' => (bool)$event['is_all_day'],
                     'backgroundColor' => $event['calendar_color'] ?: '#007bff',
                     'borderColor' => $event['calendar_color'] ?: '#007bff',
-                    'description' => $event['description'],
-                    'location' => $event['location']
+                    'extendedProps' => array(
+                        'calendar_id' => $event['calendar_id'],
+                        'description' => $event['description'],
+                        'location' => $event['location']
+                    )
                 );
             }
         }

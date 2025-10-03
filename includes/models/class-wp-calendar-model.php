@@ -317,13 +317,14 @@ class WP_Calendar_Model {
         $description = sanitize_textarea_field($_POST['description'] ?? '');
         $color = sanitize_hex_color($_POST['color'] ?? '#007bff');
         $is_public = isset($_POST['is_public']) ? (bool)$_POST['is_public'] : false;
+        $is_default = isset($_POST['is_default']) ? (bool)$_POST['is_default'] : false;
         
         if (empty($name)) {
             wp_send_json_error(__('Calendar name is required', 'wp-calendar-manager'));
         }
         
         $user_id = get_current_user_id();
-        $calendar_id = $this->create($name, $description, $color, $user_id, false, $is_public);
+        $calendar_id = $this->create($name, $description, $color, $user_id, $is_default, $is_public);
         
         if ($calendar_id) {
             $calendar = $this->find_by_id($calendar_id);
@@ -354,6 +355,9 @@ class WP_Calendar_Model {
         }
         if (isset($_POST['is_public'])) {
             $data['is_public'] = (bool)$_POST['is_public'];
+        }
+        if (isset($_POST['is_default'])) {
+            $data['is_default'] = (bool)$_POST['is_default'];
         }
         
         if (!$id) {

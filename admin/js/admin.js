@@ -330,6 +330,7 @@
             
             $('#wcm-modal-event-id').val(event.id);
             $('#wcm-modal-event-title').val(event.title);
+            $('#wcm-modal-event-calendar').val(event.extendedProps.calendar_id || '');
             $('#wcm-modal-event-start').val(this.formatDateTimeLocal(event.start));
             $('#wcm-modal-event-end').val(event.end ? this.formatDateTimeLocal(event.end) : '');
             $('#wcm-modal-event-all-day').prop('checked', event.allDay);
@@ -748,9 +749,168 @@
     // Initialize when document is ready
     $(document).ready(function() {
         WCMAdmin.init();
+        
+        // Initialize Calendar Management if we're on the edit calendar page
+        if ($('#wcm-edit-calendar-modal').length) {
+            WCMCalendarManager.init();
+        }
     });
+    
+    // Calendar Management Functions for Edit Calendar Page
+    var WCMCalendarManager = {
+        
+        init: function() {
+            this.bindEvents();
+        },
+        
+        bindEvents: function() {
+            var self = this;
+            
+            // Edit Calendar
+            $(document).on('click', '.wcm-edit-calendar', function(e) {
+                e.preventDefault();
+                var calendarId = $(this).data('id');
+                self.openEditCalendarModal(calendarId);
+            });
+            
+            // Delete Calendar
+            $(document).on('click', '.wcm-delete-calendar', function(e) {
+                e.preventDefault();
+                var calendarId = $(this).data('id');
+                var calendarName = $(this).data('name');
+                self.confirmDeleteCalendar(calendarId, calendarName);
+            });
+            
+            // Modal Close
+            $(document).on('click', '.wcm-modal-close', function() {
+                self.closeModals();
+            });
+            
+            // Form Submission
+            $(document).on('submit', '#wcm-edit-calendar-form', function(e) {
+                e.preventDefault();
+                self.updateCalendar($(this));
+            });
+        },
+        
+        openEditCalendarModal: function(calendarId) {
+            var $row = $('tr[data-calendar-id="' + calendarId + '"]');
+            
+            // Populate form with current values
+            $('#wcm-edit-calendar-id').val(calendarId);
+            $('#wcm-edit-calendar-name').val($row.find('.wcm-calendar-name').text().trim().replace(' (Default)', ''));
+            
+            var description = $row.find('.wcm-calendar-description').text().trim();
+            if (description === 'No description') {
+                description = '';
+            }
+            $('#wcm-edit-calendar-description').val(description);
+            
+            // Extract color from style
+            var colorStyle = $row.find('.wcm-calendar-color').attr('style');
+            var colorMatch = colorStyle.match(/background-color:\s*([^;]+)/);
+            if (colorMatch) {
+                var color = colorMatch[1].trim();
+                // Convert rgb to hex if necessary
+                if (color.startsWith('rgb')) {
+                    color = this.rgbToHex(color);
+                }
+                $('#wcm-edit-calendar-color').val(color);
+            }
+            
+            $('#wcm-edit-calendar-public').prop('checked', $row.find('.wcm-calendar-public .dashicons-yes-alt').length > 0);
+            $('#wcm-edit-calendar-default').prop('checked', $row.hasClass('wcm-default-calendar'));
+            
+            $('#wcm-edit-calendar-modal').show();
+            $('#wcm-edit-calendar-name').focus();
+        },
+        
+        confirmDeleteCalendar: function(calendarId, calendarName) {
+            if (confirm('¿Estás seguro de que quieres eliminar el calendario "' + calendarName + '"?\n\nEsta acción no se puede deshacer y eliminará todos los eventos del calendario.')) {
+                this.deleteCalendar(calendarId);
+            }
+        },
+        
+        updateCalendar: function($form) {
+            var formData = $form.serialize();
+            formData += '&action=wcm_update_calendar&nonce=' + wcm_ajax.nonce;
+            
+            this.showLoading('Updating calendar...');
+            
+            $.post(wcm_ajax.ajax_url, formData, function(response) {
+                WCMCalendarManager.hideLoading();
+                if (response.success) {
+                    WCMCalendarManager.closeModals();
+                    WCMCalendarManager.showNotice('Calendar updated successfully!', 'success');
+                    location.reload(); // Reload to show changes
+                } else {
+                    WCMCalendarManager.showNotice(response.data || 'Error updating calendar', 'error');
+                }
+            }).fail(function() {
+                WCMCalendarManager.hideLoading();
+                WCMCalendarManager.showNotice('Network error. Please try again.', 'error');
+            });
+        },
+        
+        deleteCalendar: function(calendarId) {
+            var data = {
+                action: 'wcm_delete_calendar',
+                nonce: wcm_ajax.nonce,
+                id: calendarId
+            };
+            
+            this.showLoading('Deleting calendar...');
+            
+            $.post(wcm_ajax.ajax_url, data, function(response) {
+                WCMCalendarManager.hideLoading();
+                if (response.success) {
+                    $('tr[data-calendar-id="' + calendarId + '"]').fadeOut(function() {
+                        $(this).remove();
+                    });
+                    WCMCalendarManager.showNotice('Calendar deleted successfully!', 'success');
+                } else {
+                    WCMCalendarManager.showNotice(response.data || 'Error deleting calendar', 'error');
+                }
+            }).fail(function() {
+                WCMCalendarManager.hideLoading();
+                WCMCalendarManager.showNotice('Network error. Please try again.', 'error');
+            });
+        },
+        
+        closeModals: function() {
+            $('#wcm-edit-calendar-modal').hide();
+        },
+        
+        showLoading: function(message) {
+            if (!$('#wcm-loading').length) {
+                $('body').append('<div id="wcm-loading" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999999; display: flex; align-items: center; justify-content: center;"><div style="background: white; padding: 20px; border-radius: 5px;">' + message + '</div></div>');
+            }
+        },
+        
+        hideLoading: function() {
+            $('#wcm-loading').remove();
+        },
+        
+        showNotice: function(message, type) {
+            var $notice = $('<div class="notice notice-' + type + ' is-dismissible"><p>' + message + '</p></div>');
+            $('#wcm-notifications').html($notice);
+            
+            setTimeout(function() {
+                $notice.fadeOut();
+            }, 5000);
+        },
+        
+        rgbToHex: function(rgb) {
+            var match = rgb.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+            if (match) {
+                return "#" + ((1 << 24) + (parseInt(match[1]) << 16) + (parseInt(match[2]) << 8) + parseInt(match[3])).toString(16).slice(1);
+            }
+            return rgb;
+        }
+    };
     
     // Global access
     window.WCMAdmin = WCMAdmin;
+    window.WCMCalendarManager = WCMCalendarManager;
     
 })(jQuery);

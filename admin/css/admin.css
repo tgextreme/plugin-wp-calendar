@@ -344,3 +344,102 @@
     background: #135e96;
     border-color: #135e96;
 }
+
+/* Calendar Management Modals */
+#wcm-edit-calendar-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wcm-modal-content {
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    max-width: 600px;
+    width: 90%;
+    max-height: 90%;
+    overflow-y: auto;
+}
+
+.wcm-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid #ddd;
+    background: #f9f9f9;
+}
+
+.wcm-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.wcm-modal-close {
+    cursor: pointer;
+    font-size: 24px;
+    color: #666;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+}
+
+.wcm-modal-close:hover {
+    background-color: #e0e0e0;
+    color: #000;
+}
+
+.wcm-modal-body {
+    padding: 20px;
+}
+
+.wcm-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 15px 20px;
+    border-top: 1px solid #ddd;
+    background: #f9f9f9;
+}
+
+/* Calendar Table Styles */
+.wcm-default-calendar {
+    background-color: #fff9e6;
+}
+
+.wcm-default-badge {
+    font-size: 11px;
+    color: #d63638;
+    font-weight: normal;
+}
+
+.wcm-calendar-color {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid #ccc;
+}
+
+/* Notifications */
+#wcm-notifications {
+    margin: 15px 0;
+}
+
+#wcm-notifications .notice {
+    margin: 5px 0 15px 0;
+}
+
