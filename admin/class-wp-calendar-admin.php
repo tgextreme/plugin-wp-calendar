@@ -1,0 +1,479 @@
+<?php
+
+/**
+ * Admin class for WP Calendar Manager
+ * 
+ * Handles all admin interface pages and functionality
+ */
+class WP_Calendar_Admin {
+    
+    private $calendar_model;
+    private $event_model;
+    private $group_model;
+    
+    public function __construct() {
+        $this->calendar_model = new WP_Calendar_Model();
+        $this->event_model = new WP_Event_Model();
+        $this->group_model = new WP_Group_Model();
+    }
+    
+    /**
+     * Display main dashboard
+     */
+    public function display_dashboard() {
+        $calendars = $this->calendar_model->get_all_calendars(20, 0);
+        $user_id = get_current_user_id();
+        $user_calendars = $this->calendar_model->get_user_calendars($user_id);
+        
+        ?>
+        <div class="wrap">
+            <h1 class="wp-heading-inline"><?php _e('Calendar Manager', 'wp-calendar-manager'); ?></h1>
+            
+            <?php if (current_user_can('manage_calendars')): ?>
+            <a href="<?php echo admin_url('admin.php?page=wp-calendar-add'); ?>" class="page-title-action">
+                <?php _e('Add New Calendar', 'wp-calendar-manager'); ?>
+            </a>
+            <?php endif; ?>
+            
+            <hr class="wp-header-end">
+            
+            <div id="dashboard-widgets-wrap">
+                <div id="dashboard-widgets" class="metabox-holder">
+                    
+                    <!-- Calendar View Widget -->
+                    <div class="postbox-container" style="width: 70%;">
+                        <div id="normal-sortables" class="meta-box-sortables ui-sortable">
+                            <div class="postbox">
+                                <div class="postbox-header">
+                                    <h2 class="hndle ui-sortable-handle">
+                                        <?php _e('Calendar View', 'wp-calendar-manager'); ?>
+                                    </h2>
+                                </div>
+                                <div class="inside">
+                                    <div id="wcm-admin-calendar" style="height: 600px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Sidebar -->
+                    <div class="postbox-container" style="width: 28%; margin-left: 2%;">
+                        <div id="side-sortables" class="meta-box-sortables ui-sortable">
+                            
+                            <!-- My Calendars Widget -->
+                            <div class="postbox">
+                                <div class="postbox-header">
+                                    <h2 class="hndle ui-sortable-handle">
+                                        <?php _e('My Calendars', 'wp-calendar-manager'); ?>
+                                    </h2>
+                                </div>
+                                <div class="inside">
+                                    <div id="wcm-calendar-list">
+                                        <?php if (!empty($user_calendars)): ?>
+                                            <?php foreach ($user_calendars as $calendar): ?>
+                                                <div class="wcm-calendar-item" data-calendar-id="<?php echo esc_attr($calendar['id']); ?>">
+                                                    <label>
+                                                        <input type="checkbox" class="wcm-calendar-toggle" 
+                                                               value="<?php echo esc_attr($calendar['id']); ?>" checked>
+                                                        <span class="wcm-calendar-color" 
+                                                              style="background-color: <?php echo esc_attr($calendar['color']); ?>;"></span>
+                                                        <?php echo esc_html($calendar['name']); ?>
+                                                        <small>(<?php echo esc_html($calendar['user_permission']); ?>)</small>
+                                                    </label>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <p><?php _e('No calendars found.', 'wp-calendar-manager'); ?></p>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Quick Add Event Widget -->
+                            <div class="postbox">
+                                <div class="postbox-header">
+                                    <h2 class="hndle ui-sortable-handle">
+                                        <?php _e('Quick Add Event', 'wp-calendar-manager'); ?>
+                                    </h2>
+                                </div>
+                                <div class="inside">
+                                    <form id="wcm-quick-add-event">
+                                        <p>
+                                            <label for="wcm-event-title"><?php _e('Title', 'wp-calendar-manager'); ?></label>
+                                            <input type="text" id="wcm-event-title" name="title" class="widefat" required>
+                                        </p>
+                                        <p>
+                                            <label for="wcm-event-calendar"><?php _e('Calendar', 'wp-calendar-manager'); ?></label>
+                                            <select id="wcm-event-calendar" name="calendar_id" class="widefat" required>
+                                                <option value=""><?php _e('Select Calendar', 'wp-calendar-manager'); ?></option>
+                                                <?php foreach ($user_calendars as $calendar): ?>
+                                                    <?php if (in_array($calendar['user_permission'], ['owner', 'admin', 'write'])): ?>
+                                                        <option value="<?php echo esc_attr($calendar['id']); ?>">
+                                                            <?php echo esc_html($calendar['name']); ?>
+                                                        </option>
+                                                    <?php endif; ?>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </p>
+                                        <p>
+                                            <label for="wcm-event-start"><?php _e('Start Date/Time', 'wp-calendar-manager'); ?></label>
+                                            <input type="datetime-local" id="wcm-event-start" name="start_datetime" class="widefat" required>
+                                        </p>
+                                        <p>
+                                            <label for="wcm-event-end"><?php _e('End Date/Time', 'wp-calendar-manager'); ?></label>
+                                            <input type="datetime-local" id="wcm-event-end" name="end_datetime" class="widefat">
+                                        </p>
+                                        <p>
+                                            <label>
+                                                <input type="checkbox" id="wcm-event-all-day" name="is_all_day">
+                                                <?php _e('All Day Event', 'wp-calendar-manager'); ?>
+                                            </label>
+                                        </p>
+                                        <p>
+                                            <label for="wcm-event-description"><?php _e('Description', 'wp-calendar-manager'); ?></label>
+                                            <textarea id="wcm-event-description" name="description" class="widefat" rows="3"></textarea>
+                                        </p>
+                                        <p>
+                                            <button type="submit" class="button button-primary button-large">
+                                                <?php _e('Add Event', 'wp-calendar-manager'); ?>
+                                            </button>
+                                        </p>
+                                    </form>
+                                </div>
+                            </div>
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Event Modal -->
+        <div id="wcm-event-modal" style="display: none;">
+            <div class="wcm-modal-content">
+                <div class="wcm-modal-header">
+                    <h3 id="wcm-modal-title"><?php _e('Event Details', 'wp-calendar-manager'); ?></h3>
+                    <span class="wcm-modal-close">&times;</span>
+                </div>
+                <div class="wcm-modal-body">
+                    <form id="wcm-event-form">
+                        <input type="hidden" id="wcm-modal-event-id" name="id">
+                        <p>
+                            <label for="wcm-modal-event-title"><?php _e('Title', 'wp-calendar-manager'); ?></label>
+                            <input type="text" id="wcm-modal-event-title" name="title" class="widefat" required>
+                        </p>
+                        <p>
+                            <label for="wcm-modal-event-start"><?php _e('Start Date/Time', 'wp-calendar-manager'); ?></label>
+                            <input type="datetime-local" id="wcm-modal-event-start" name="start_datetime" class="widefat" required>
+                        </p>
+                        <p>
+                            <label for="wcm-modal-event-end"><?php _e('End Date/Time', 'wp-calendar-manager'); ?></label>
+                            <input type="datetime-local" id="wcm-modal-event-end" name="end_datetime" class="widefat">
+                        </p>
+                        <p>
+                            <label>
+                                <input type="checkbox" id="wcm-modal-event-all-day" name="is_all_day">
+                                <?php _e('All Day Event', 'wp-calendar-manager'); ?>
+                            </label>
+                        </p>
+                        <p>
+                            <label for="wcm-modal-event-location"><?php _e('Location', 'wp-calendar-manager'); ?></label>
+                            <input type="text" id="wcm-modal-event-location" name="location" class="widefat">
+                        </p>
+                        <p>
+                            <label for="wcm-modal-event-description"><?php _e('Description', 'wp-calendar-manager'); ?></label>
+                            <textarea id="wcm-modal-event-description" name="description" class="widefat" rows="4"></textarea>
+                        </p>
+                        <div class="wcm-modal-footer">
+                            <button type="button" class="button" id="wcm-modal-delete">
+                                <?php _e('Delete', 'wp-calendar-manager'); ?>
+                            </button>
+                            <button type="submit" class="button button-primary">
+                                <?php _e('Save Changes', 'wp-calendar-manager'); ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Display add calendar page
+     */
+    public function display_add_calendar() {
+        if (!current_user_can('manage_calendars')) {
+            wp_die(__('You do not have sufficient permissions to access this page.'));
+        }
+        
+        ?>
+        <div class="wrap">
+            <h1><?php _e('Add New Calendar', 'wp-calendar-manager'); ?></h1>
+            
+            <form method="post" id="wcm-add-calendar-form">
+                <?php wp_nonce_field('wcm_add_calendar', 'wcm_nonce'); ?>
+                
+                <table class="form-table">
+                    <tbody>
+                        <tr>
+                            <th scope="row">
+                                <label for="calendar-name"><?php _e('Calendar Name', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <input type="text" id="calendar-name" name="name" class="regular-text" required>
+                                <p class="description"><?php _e('Enter a name for this calendar', 'wp-calendar-manager'); ?></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="calendar-description"><?php _e('Description', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <textarea id="calendar-description" name="description" class="large-text" rows="3"></textarea>
+                                <p class="description"><?php _e('Optional description for this calendar', 'wp-calendar-manager'); ?></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="calendar-color"><?php _e('Color', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <input type="color" id="calendar-color" name="color" value="#007bff">
+                                <p class="description"><?php _e('Choose a color for this calendar', 'wp-calendar-manager'); ?></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="calendar-public"><?php _e('Visibility', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <label>
+                                    <input type="checkbox" id="calendar-public" name="is_public">
+                                    <?php _e('Make this calendar public (visible to all users)', 'wp-calendar-manager'); ?>
+                                </label>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="calendar-owner"><?php _e('Owner', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <?php
+                                wp_dropdown_users(array(
+                                    'name' => 'owner_id',
+                                    'id' => 'calendar-owner',
+                                    'selected' => get_current_user_id(),
+                                    'show_option_none' => __('Select User', 'wp-calendar-manager')
+                                ));
+                                ?>
+                                <p class="description"><?php _e('Select the owner of this calendar', 'wp-calendar-manager'); ?></p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <p class="submit">
+                    <input type="submit" name="submit" class="button button-primary" value="<?php esc_attr_e('Create Calendar', 'wp-calendar-manager'); ?>">
+                    <a href="<?php echo admin_url('admin.php?page=wp-calendar-manager'); ?>" class="button">
+                        <?php _e('Cancel', 'wp-calendar-manager'); ?>
+                    </a>
+                </p>
+            </form>
+        </div>
+        
+        <script>
+        jQuery(document).ready(function($) {
+            $('#wcm-add-calendar-form').on('submit', function(e) {
+                e.preventDefault();
+                
+                var formData = $(this).serialize();
+                formData += '&action=wcm_create_calendar&nonce=' + wcm_ajax.nonce;
+                
+                $.post(wcm_ajax.ajax_url, formData, function(response) {
+                    if (response.success) {
+                        alert(response.data.message);
+                        window.location.href = '<?php echo admin_url('admin.php?page=wp-calendar-manager'); ?>';
+                    } else {
+                        alert(response.data || 'Error creating calendar');
+                    }
+                }).fail(function() {
+                    alert('Network error. Please try again.');
+                });
+            });
+        });
+        </script>
+        <?php
+    }
+    
+    /**
+     * Display events page
+     */
+    public function display_events() {
+        $events = $this->event_model->get_all_events(50, 0);
+        $calendars = $this->calendar_model->get_all_calendars();
+        
+        ?>
+        <div class="wrap">
+            <h1 class="wp-heading-inline"><?php _e('Events', 'wp-calendar-manager'); ?></h1>
+            <hr class="wp-header-end">
+            
+            <div class="tablenav top">
+                <div class="alignleft actions">
+                    <select id="wcm-filter-calendar">
+                        <option value=""><?php _e('All Calendars', 'wp-calendar-manager'); ?></option>
+                        <?php foreach ($calendars as $calendar): ?>
+                            <option value="<?php echo esc_attr($calendar['id']); ?>">
+                                <?php echo esc_html($calendar['name']); ?> (<?php echo esc_html($calendar['owner_name']); ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="button" class="button" id="wcm-apply-filter"><?php _e('Filter', 'wp-calendar-manager'); ?></button>
+                </div>
+            </div>
+            
+            <table class="wp-list-table widefat fixed striped events">
+                <thead>
+                    <tr>
+                        <th class="manage-column"><?php _e('Title', 'wp-calendar-manager'); ?></th>
+                        <th class="manage-column"><?php _e('Calendar', 'wp-calendar-manager'); ?></th>
+                        <th class="manage-column"><?php _e('Start Date', 'wp-calendar-manager'); ?></th>
+                        <th class="manage-column"><?php _e('End Date', 'wp-calendar-manager'); ?></th>
+                        <th class="manage-column"><?php _e('Created By', 'wp-calendar-manager'); ?></th>
+                        <th class="manage-column"><?php _e('Status', 'wp-calendar-manager'); ?></th>
+                    </tr>
+                </thead>
+                <tbody id="wcm-events-tbody">
+                    <?php if (!empty($events)): ?>
+                        <?php foreach ($events as $event): ?>
+                            <tr data-event-id="<?php echo esc_attr($event['id']); ?>">
+                                <td>
+                                    <strong><?php echo esc_html($event['title']); ?></strong>
+                                    <div class="row-actions">
+                                        <span class="edit">
+                                            <a href="#" class="wcm-edit-event"><?php _e('Edit', 'wp-calendar-manager'); ?></a> |
+                                        </span>
+                                        <span class="delete">
+                                            <a href="#" class="wcm-delete-event" style="color: #a00;"><?php _e('Delete', 'wp-calendar-manager'); ?></a>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="wcm-calendar-color" style="background-color: <?php echo esc_attr($event['calendar_color']); ?>;"></span>
+                                    <?php echo esc_html($event['calendar_name']); ?>
+                                </td>
+                                <td><?php echo esc_html(date('Y-m-d H:i', strtotime($event['start_datetime']))); ?></td>
+                                <td><?php echo $event['end_datetime'] ? esc_html(date('Y-m-d H:i', strtotime($event['end_datetime']))) : '-'; ?></td>
+                                <td><?php echo esc_html($event['created_by_name']); ?></td>
+                                <td>
+                                    <span class="wcm-status wcm-status-<?php echo esc_attr($event['status']); ?>">
+                                        <?php echo esc_html(ucfirst($event['status'])); ?>
+                                    </span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="6"><?php _e('No events found.', 'wp-calendar-manager'); ?></td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Display settings page
+     */
+    public function display_settings() {
+        if (!current_user_can('manage_calendars')) {
+            wp_die(__('You do not have sufficient permissions to access this page.'));
+        }
+        
+        // Handle form submission
+        if (isset($_POST['submit']) && wp_verify_nonce($_POST['wcm_settings_nonce'], 'wcm_settings')) {
+            $default_view = sanitize_text_field($_POST['default_view']);
+            $time_format = sanitize_text_field($_POST['time_format']);
+            $week_starts = absint($_POST['week_starts']);
+            $public_events = isset($_POST['public_events']) ? 1 : 0;
+            
+            update_option('wcm_default_view', $default_view);
+            update_option('wcm_time_format', $time_format);
+            update_option('wcm_week_starts', $week_starts);
+            update_option('wcm_public_events', $public_events);
+            
+            echo '<div class="notice notice-success"><p>' . __('Settings saved.', 'wp-calendar-manager') . '</p></div>';
+        }
+        
+        $default_view = get_option('wcm_default_view', 'month');
+        $time_format = get_option('wcm_time_format', '24');
+        $week_starts = get_option('wcm_week_starts', 1);
+        $public_events = get_option('wcm_public_events', 0);
+        
+        ?>
+        <div class="wrap">
+            <h1><?php _e('Calendar Settings', 'wp-calendar-manager'); ?></h1>
+            
+            <form method="post">
+                <?php wp_nonce_field('wcm_settings', 'wcm_settings_nonce'); ?>
+                
+                <table class="form-table">
+                    <tbody>
+                        <tr>
+                            <th scope="row">
+                                <label for="default-view"><?php _e('Default View', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <select id="default-view" name="default_view">
+                                    <option value="month" <?php selected($default_view, 'month'); ?>><?php _e('Month', 'wp-calendar-manager'); ?></option>
+                                    <option value="week" <?php selected($default_view, 'week'); ?>><?php _e('Week', 'wp-calendar-manager'); ?></option>
+                                    <option value="day" <?php selected($default_view, 'day'); ?>><?php _e('Day', 'wp-calendar-manager'); ?></option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="time-format"><?php _e('Time Format', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <select id="time-format" name="time_format">
+                                    <option value="12" <?php selected($time_format, '12'); ?>><?php _e('12 Hour (AM/PM)', 'wp-calendar-manager'); ?></option>
+                                    <option value="24" <?php selected($time_format, '24'); ?>><?php _e('24 Hour', 'wp-calendar-manager'); ?></option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="week-starts"><?php _e('Week Starts On', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <select id="week-starts" name="week_starts">
+                                    <option value="0" <?php selected($week_starts, 0); ?>><?php _e('Sunday', 'wp-calendar-manager'); ?></option>
+                                    <option value="1" <?php selected($week_starts, 1); ?>><?php _e('Monday', 'wp-calendar-manager'); ?></option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="public-events"><?php _e('Public Events', 'wp-calendar-manager'); ?></label>
+                            </th>
+                            <td>
+                                <label>
+                                    <input type="checkbox" id="public-events" name="public_events" <?php checked($public_events, 1); ?>>
+                                    <?php _e('Allow public events to be displayed on frontend', 'wp-calendar-manager'); ?>
+                                </label>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <p class="submit">
+                    <input type="submit" name="submit" class="button button-primary" value="<?php esc_attr_e('Save Settings', 'wp-calendar-manager'); ?>">
+                </p>
+            </form>
+        </div>
+        <?php
+    }
+}
